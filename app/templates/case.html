@@ -1,0 +1,104 @@
+{# case.html (Orang 2): Halaman kasus: bukti, permintaan download, form intake/transfer/review, timeline custody #}
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ case.case_id }} · {{ case.title }}</h1>
+<p class="muted">{{ case.description }}</p>
+<p>Dibuka <span class="mono">{{ case.opened_utc }}</span> oleh <b>{{ case.opened_by }}</b> · Custodian saat ini: <b>{{ case.custodian }}</b></p>
+
+<form method="post" action="/cases/{{ case.case_id }}/report" class="inline">
+  <button>📄 Buat laporan PDF bertanda tangan</button>
+</form>
+
+<h2>Barang bukti</h2>
+<table>
+  <tr><th>Nama asli</th><th>SHA-256</th><th>Tipe</th><th>Ukuran</th><th>Triage</th><th>Aksi</th></tr>
+  {% for ev in case.evidence_list %}
+  <tr>
+    <td><a href="/evidence/{{ ev.sha256 }}">{{ ev.original_name }}</a></td>
+    <td class="mono">{{ ev.sha256 | short(20) }}</td>
+    <td>{{ ev.detected_type }}</td>
+    <td>{{ ev.size }} B</td>
+    <td>{% for w in ev.warnings %}<span class="tag warn">{{ w }}</span>{% else %}<span class="tag ok">bersih</span>{% endfor %}</td>
+    <td>
+      {% if user.role in ['examiner', 'admin'] %}
+      <form method="post" action="/requests" class="inline">
+        <input type="hidden" name="case_id" value="{{ case.case_id }}">
+        <input type="hidden" name="file_sha256" value="{{ ev.sha256 }}">
+        <input name="reason" placeholder="alasan download" required>
+        <button class="small">Minta download</button>
+      </form>
+      {% endif %}
+      <a class="btn small" href="/evidence/{{ ev.sha256 }}/download">Download</a>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">Belum ada bukti.</td></tr>
+  {% endfor %}
+</table>
+
+{% if requests %}
+<h2>Permintaan download (two-person rule)</h2>
+<table>
+  <tr><th>#</th><th>File</th><th>Peminta</th><th>Alasan</th><th>Status</th><th>Penyetuju</th><th></th></tr>
+  {% for r in requests %}
+  <tr>
+    <td>{{ r.id }}</td><td class="mono">{{ r.file_sha256 | short(16) }}</td><td>{{ r.requester }}</td>
+    <td>{{ r.reason }}</td><td><span class="tag {{ 'ok' if r.status in ['approved','used'] else 'warn' }}">{{ r.status }}</span></td>
+    <td>{{ r.approver or '-' }}</td>
+    <td>
+      {% if r.status == 'pending' and user.role in ['reviewer', 'admin'] and r.requester != user.username %}
+      <form method="post" action="/requests/{{ r.id }}/approve" class="inline">
+        <input type="hidden" name="case_id" value="{{ case.case_id }}"><button class="small">Setujui</button></form>
+      <form method="post" action="/requests/{{ r.id }}/reject" class="inline">
+        <input type="hidden" name="case_id" value="{{ case.case_id }}"><button class="small danger">Tolak</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<div class="cols">
+  {% if user.role in ['examiner', 'admin'] %}
+  <div class="card">
+    <h2>Intake bukti baru</h2>
+    <form method="post" action="/cases/{{ case.case_id }}/upload" enctype="multipart/form-data">
+      <label>File <input type="file" name="file" required></label>
+      <label>Sumber bukti <input name="source" placeholder="mis. laptop tersangka, /home/user" required></label>
+      <label>Catatan <input name="note"></label>
+      <button>Upload dan hash</button>
+    </form>
+  </div>
+  <div class="card">
+    <h2>Transfer custody</h2>
+    <form method="post" action="/cases/{{ case.case_id }}/transfer">
+      <label>Ke user <select name="to_user">{% for u in users %}<option>{{ u.username }}</option>{% endfor %}</select></label>
+      <label>Alasan <input name="reason" required></label>
+      <button>Transfer</button>
+    </form>
+  </div>
+  {% endif %}
+  {% if user.role in ['reviewer', 'admin'] %}
+  <div class="card">
+    <h2>Catatan review</h2>
+    <form method="post" action="/cases/{{ case.case_id }}/review">
+      <label>Catatan <textarea name="note" rows="3" required></textarea></label>
+      <button>Simpan review</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<h2>Timeline custody (UTC)</h2>
+<table>
+  <tr><th>Seq</th><th>Waktu UTC</th><th>Aksi</th><th>Pelaku</th><th>Detail</th><th>Entry hash</th></tr>
+  {% for e in case.custody %}
+  <tr>
+    <td>{{ e.seq }}</td><td class="mono">{{ e.time_utc }}</td><td>{{ e.action }}</td>
+    <td>{{ e.actor }} <span class="muted">({{ e.role }})</span></td>
+    <td class="small-text">{% if e.file_sha256 %}<span class="mono">{{ e.file_sha256 | short(12) }}</span> {% endif %}{{ e.details.title or e.details.original_name or e.details.reason or e.details.note or '' }}{% if e.details.to %} → {{ e.details.to }}{% endif %}</td>
+    <td class="mono">{{ e.entry_hash | short(16) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

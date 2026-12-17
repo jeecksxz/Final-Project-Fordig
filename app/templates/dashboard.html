@@ -1,0 +1,29 @@
+{# dashboard.html (Orang 2): Daftar kasus dan form buka kasus #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Daftar kasus</h1>
+<table>
+  <tr><th>Case ID</th><th>Judul</th><th>Custodian</th><th>Bukti</th><th>Dibuka (UTC)</th><th>Aktivitas terakhir (UTC)</th></tr>
+  {% for c in cases %}
+  <tr>
+    <td><a href="/cases/{{ c.case_id }}">{{ c.case_id }}</a></td>
+    <td>{{ c.title }}</td><td>{{ c.custodian }}</td><td>{{ c.evidence }}</td>
+    <td class="mono">{{ c.opened_utc }}</td><td class="mono">{{ c.last_utc }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6" class="muted">Belum ada kasus.</td></tr>
+  {% endfor %}
+</table>
+
+{% if user.role in ['examiner', 'admin'] %}
+<div class="card">
+  <h2>Buka kasus baru</h2>
+  <form method="post" action="/cases" class="grid">
+    <label>Case ID <input name="case_id" pattern="[A-Za-z0-9_-]{1,40}" placeholder="FD-2026-001" required></label>
+    <label>Judul <input name="title" required></label>
+    <label class="full">Deskripsi <textarea name="description" rows="2"></textarea></label>
+    <button>Buka kasus</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

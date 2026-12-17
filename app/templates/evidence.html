@@ -1,0 +1,43 @@
+{# evidence.html (Orang 2): Detail satu bukti: hash, Merkle root, triage, hex preview, riwayat custody #}
+{% extends "base.html" %}
+{% block content %}
+{% set d = intake.details %}
+<p><a href="/cases/{{ intake.case_id }}">← {{ intake.case_id }}</a></p>
+<h1>{{ d.original_name }}</h1>
+<div class="cols">
+  <div class="card">
+    <h2>Identitas</h2>
+    <dl>
+      <dt>SHA-256</dt><dd class="mono break">{{ sha }}</dd>
+      <dt>Merkle root</dt><dd class="mono break">{{ d.merkle_root }}</dd>
+      <dt>Jumlah blok</dt><dd>{{ d.chunks }} × 4096 B</dd>
+      <dt>Ukuran</dt><dd>{{ d.size }} B</dd>
+      <dt>Intake</dt><dd class="mono">{{ intake.time_utc }} oleh {{ intake.actor }}</dd>
+      <dt>Sumber</dt><dd>{{ d.source }}</dd>
+      <dt>Catatan</dt><dd>{{ d.note or '-' }}</dd>
+    </dl>
+  </div>
+  <div class="card">
+    <h2>Triage otomatis</h2>
+    <dl>
+      <dt>Tipe dari magic bytes</dt><dd>{{ d.detected_type }}</dd>
+      <dt>Ekstensi</dt><dd>.{{ d.extension }} {% if d.ext_mismatch %}<span class="tag bad">tidak cocok</span>{% endif %}</dd>
+      <dt>Entropi (1 MB awal)</dt><dd>{{ d.entropy }} / 8</dd>
+      {% if d.exif %}{% for k, v in d.exif.items() %}<dt>EXIF {{ k }}</dt><dd>{{ v }}</dd>{% endfor %}{% endif %}
+    </dl>
+    {% for w in d.warnings %}<div class="tag warn">{{ w }}</div>{% endfor %}
+  </div>
+</div>
+
+<h2>Hex preview (256 byte awal)</h2>
+<pre class="hex">{{ preview or 'File tidak ditemukan di locker' }}</pre>
+
+<h2>Riwayat custody file ini</h2>
+<table>
+  <tr><th>Seq</th><th>Waktu UTC</th><th>Aksi</th><th>Pelaku</th><th>Entry hash</th></tr>
+  {% for e in entries %}
+  <tr><td>{{ e.seq }}</td><td class="mono">{{ e.time_utc }}</td><td>{{ e.action }}</td><td>{{ e.actor }}</td>
+      <td class="mono">{{ e.entry_hash | short(16) }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
