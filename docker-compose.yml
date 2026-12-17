@@ -1,0 +1,27 @@
+# ======================================================================
+# INFRA (Orang 1)
+# Dua service: app (FastAPI) dan nginx (reverse proxy di port 80).
+# Folder ./data di VM dipasang ke container supaya data tidak hilang
+# saat container dibuat ulang, dan supaya bisa diuji tamper lewat terminal VM.
+# ======================================================================
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Ganti dengan IP publik VM supaya QR di laporan mengarah ke server ini
+      - LOCKER_PUBLIC_URL=${LOCKER_PUBLIC_URL:-http://localhost}
+    volumes:
+      - ./data:/app/data
+    expose:
+      - "8000"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
