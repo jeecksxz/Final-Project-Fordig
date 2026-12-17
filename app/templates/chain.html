@@ -1,0 +1,46 @@
+{# chain.html: Chain explorer: setiap entri sebagai blok, merah kalau rusak #}
+{% extends "base.html" %} {% block content %}
+<h1>Chain explorer</h1>
+<p class="muted">
+  Setiap blok menyimpan hash blok sebelumnya. Kalau satu blok diubah, blok itu
+  merah dan blok sesudahnya jadi tidak terpercaya (oranye), karena rantainya
+  putus.
+</p>
+<div class="legend">
+  <span class="blk ok"></span> utuh <span class="blk bad"></span> rusak
+  <span class="blk after"></span> sesudah titik putus
+</div>
+
+{% for title, rows, status in [('Custody chain (chain.jsonl)', res.chain_rows,
+res.chain.status), ('Audit log (audit.jsonl)', res.audit_rows,
+res.audit.status)] %}
+<h2>{{ title }}</h2>
+<div class="chain">
+  {% for r in rows %} {% set st = status.get(r.line, 'ok') %}
+  <div class="block {{ st }}">
+    {% if r.obj %}
+    <div class="bseq">#{{ r.obj.seq }} · {{ r.obj.action }}</div>
+    <div>{{ r.obj.actor }}</div>
+    <div class="mono tiny">{{ r.obj.time_utc }}</div>
+    <div class="mono tiny">prev {{ r.obj.prev_hash | short(10) }}</div>
+    <div class="mono tiny">hash {{ r.obj.entry_hash | short(10) }}</div>
+    {% if r.obj.sig %}
+    <div class="tiny">✍ ditandatangani</div>
+    {% endif %} {% else %}
+    <div class="bseq">baris {{ r.line }}</div>
+    <div class="tiny">JSON rusak</div>
+    {% endif %}
+  </div>
+  {% if not loop.last %}
+  <div
+    class="link {{ 'broken' if status.get(loop.nextitem.line) == 'bad' else '' }}"
+  >
+    →
+  </div>
+  {% endif %} {% endfor %}
+</div>
+{% endfor %}
+
+<h2>Head bertanda tangan server</h2>
+<pre class="hex">{{ res.head | tojson(indent=2) }}</pre>
+{% endblock %}

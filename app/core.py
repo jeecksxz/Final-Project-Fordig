@@ -1,5 +1,6 @@
 # ======================================================================
-# Utilitas bersama dipakai semua modul: lokasi folder data, waktu UTC,
+# CORE 
+# # Utilitas bersama dipakai semua modul: lokasi folder data, waktu UTC,
 # hash SHA-256, JSON kanonik, pembaca file JSONL, notifikasi, dan render template.
 # ======================================================================
 import hashlib

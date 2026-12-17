@@ -1,0 +1,33 @@
+{# check.html: Halaman publik hasil scan QR laporan #} {% extends "base.html" %}
+{% block content %}
+<div class="card narrow">
+  <h1>Cek segel laporan</h1>
+  <p>
+    Kasus <b>{{ payload.case }}</b> · laporan dibuat
+    <span class="mono">{{ payload.t }}</span>
+  </p>
+  <table class="kv">
+    <tr>
+      <th>Tanda tangan server</th>
+      <td>{{ '✅ asli' if seal_ok else '❌ tidak valid / dipalsukan' }}</td>
+    </tr>
+    <tr>
+      <th>Entri chain #{{ payload.n }}</th>
+      <td>
+        {{ '✅ masih sama seperti saat laporan dibuat' if entry_ok else '❌
+        berbeda atau hilang' }}
+      </td>
+    </tr>
+    <tr>
+      <th>Status locker sekarang</th>
+      <td>
+        {{ '✅ UTUH' if locker_status == 'OK' else '🚨 TAMPER TERDETEKSI' }}
+        <span class="muted"
+          >(critical {{ summary.CRITICAL }}, high {{ summary.HIGH }})</span
+        >
+      </td>
+    </tr>
+  </table>
+  <p class="mono break tiny">head {{ payload.h }}</p>
+</div>
+{% endblock %}

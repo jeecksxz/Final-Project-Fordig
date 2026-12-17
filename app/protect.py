@@ -1,4 +1,5 @@
 # ======================================================================
+# MODUL 2 - PROTECT
 # Menulis custody log berantai (hash chain), menjaga head.json yang
 # ditandatangani server, membuat Merkle tree per file, dan anchor ke TSA (RFC 3161).
 # ======================================================================
