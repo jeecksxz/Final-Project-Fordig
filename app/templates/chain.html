@@ -1,6 +1,44 @@
-{# chain.html: Chain explorer: setiap entri sebagai blok, merah kalau rusak #}
-{% extends "base.html" %} {% block content %}
+{# chain.html: Chain explorer: setiap entri sebagai blok, merah kalau rusak,
+ungu kalau file buktinya berubah #} {% extends "base.html" %} {% block content
+%} {% set file_cats = ['evidence_tampered', 'evidence_missing',
+'merkle_tampered'] %} {% set bad_files = res.findings | selectattr('category',
+'in', file_cats) | list %} {% set bad_shas = bad_files | map(attribute='sha') |
+list %}
+<style>
+  .block.file {
+    background: #efe5fb;
+    border-color: #7d3cc8;
+  }
+  .legend .blk.file {
+    border-color: #7d3cc8;
+    background: #efe5fb;
+  }
+  .ftag {
+    margin-top: 4px;
+    font-weight: 700;
+    color: #7d3cc8;
+  }
+</style>
 <h1>Chain explorer</h1>
+<div class="status {{ 'ok' if res.status == 'OK' else 'bad' }}">
+  {{ 'UTUH' if res.status == 'OK' else 'TAMPER TERDETEKSI' }}
+  <small
+    >{{ res.findings | length }} temuan ·
+    <a href="/verify">lihat detail di halaman Verifikasi</a></small
+  >
+</div>
+{% if bad_files %}
+<p>
+  <b>File bukti berubah atau hilang:</b> {% for f in bad_files %}<span
+    class="tag bad"
+    >{{ f.target }}</span
+  >{% endfor %}<br />
+  <span class="muted"
+    >Catatan custody-nya tetap utuh. Blok intake file itu ditandai ungu: yang
+    berubah isi filenya, bukan catatannya.</span
+  >
+</p>
+{% endif %}
 <p class="muted">
   Setiap blok menyimpan hash blok sebelumnya. Kalau satu blok diubah, blok itu
   merah dan blok sesudahnya jadi tidak terpercaya (oranye), karena rantainya
@@ -9,6 +47,7 @@
 <div class="legend">
   <span class="blk ok"></span> utuh <span class="blk bad"></span> rusak
   <span class="blk after"></span> sesudah titik putus
+  <span class="blk file"></span> file buktinya berubah
 </div>
 
 {% for title, rows, status in [('Custody chain (chain.jsonl)', res.chain_rows,
@@ -16,8 +55,10 @@ res.chain.status), ('Audit log (audit.jsonl)', res.audit_rows,
 res.audit.status)] %}
 <h2>{{ title }}</h2>
 <div class="chain">
-  {% for r in rows %} {% set st = status.get(r.line, 'ok') %}
-  <div class="block {{ st }}">
+  {% for r in rows %} {% set st = status.get(r.line, 'ok') %} {% set file_bad =
+  st == 'ok' and r.obj and r.obj.action == 'intake' and r.obj.file_sha256 in
+  bad_shas %}
+  <div class="block {{ 'file' if file_bad else st }}">
     {% if r.obj %}
     <div class="bseq">#{{ r.obj.seq }} · {{ r.obj.action }}</div>
     <div>{{ r.obj.actor }}</div>
@@ -27,6 +68,10 @@ res.audit.status)] %}
     <div class="mono tiny">hash {{ r.obj.entry_hash | short(10) }}</div>
     {% if r.obj.sig %}
     <div class="tiny">ditandatangani</div>
+    {% endif %} {% if st == 'bad' %}
+    <div class="tiny bad-text"><b>entri ini diubah</b></div>
+    {% endif %} {% if file_bad %}
+    <div class="tiny ftag">file bukti berubah</div>
     {% endif %} {% else %}
     <div class="bseq">baris {{ r.line }}</div>
     <div class="tiny">JSON rusak</div>
