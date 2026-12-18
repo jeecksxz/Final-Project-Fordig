@@ -212,6 +212,19 @@ def _openssl(*args):
     return subprocess.run(["openssl", "ts", *args], check=True, capture_output=True, text=True)
 
 
+# Ambil waktu dari output openssl, misal "Dec 17 23:06:30.76 2026 GMT". Pecahan detik dibuang
+def parse_tsa_time(text):
+    m = re.search(r"Time stamp: (.+)", text)
+    if not m:
+        return None
+    raw = m.group(1).strip()
+    try:
+        dt = datetime.strptime(re.sub(r"\.\d+", "", raw), "%b %d %H:%M:%S %Y %Z")
+    except ValueError:
+        return raw
+    return dt.replace(tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 # Anchor: kirim hash terakhir chain ke TSA, simpan token .tsr sebagai bukti waktu dari pihak ketiga
 def anchor_now(actor, paths=P):
     with LOCK:
@@ -226,12 +239,7 @@ def anchor_now(actor, paths=P):
                          headers={"Content-Type": "application/timestamp-query"})
     resp.raise_for_status()
     tsr.write_bytes(resp.content)
-    text = _openssl("-reply", "-in", str(tsr), "-text").stdout
-    m = re.search(r"Time stamp: (.+)", text)
-    gen_time = None
-    if m:
-        dt = datetime.strptime(m.group(1).strip(), "%b %d %H:%M:%S %Y %Z").replace(tzinfo=timezone.utc)
-        gen_time = dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    gen_time = parse_tsa_time(_openssl("-reply", "-in", str(tsr), "-text").stdout)
     rec = {"seq": last["seq"], "entry_hash": last["entry_hash"], "tsa": TSA_URL, "tsa_time_utc": gen_time,
            "tsr": tsr.name, "data": data_file.name, "by": actor, "time_utc": utc_now()}
     with open(paths.anchors / "anchors.jsonl", "a", encoding="utf-8") as f:
@@ -269,6 +277,11 @@ def _anchor_user(request: Request):
 # Route tombol Anchor di halaman verifikasi
 @router.post("/anchor")
 def anchor_route(user=Depends(_anchor_user)):
+    # Anchor hanya untuk kondisi utuh, supaya yang dicap TSA bukan chain yang sudah diubah
+    from .detect import verify
+    if verify()["status"] != "OK":
+        return RedirectResponse("/verify?err=Anchor ditolak: locker sedang TAMPERED. "
+                                "Anchor hanya untuk kondisi utuh, pulihkan atau reset dulu", status_code=303)
     try:
         rec = anchor_now(user["username"])
         return RedirectResponse(f"/verify?msg=Head chain seq {rec['seq']} sudah di-anchor ke TSA "

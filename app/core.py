@@ -1,13 +1,13 @@
 # ======================================================================
 # CORE 
-# # Utilitas bersama dipakai semua modul: lokasi folder data, waktu UTC,
+# Utilitas bersama dipakai semua modul: lokasi folder data, waktu UTC,
 # hash SHA-256, JSON kanonik, pembaca file JSONL, notifikasi, dan render template.
 # ======================================================================
 import hashlib
 import json
 import os
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -63,6 +63,30 @@ def epoch_to_utc(ts):
 # Kebalikan epoch_to_utc, dipakai untuk menghitung selisih waktu
 def utc_to_epoch(s):
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc).timestamp()
+
+
+# WIB hanya untuk tampilan. Data tetap disimpan dalam UTC karena ikut di-hash
+WIB = timezone(timedelta(hours=7))
+BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+
+# Ubah string UTC (dengan atau tanpa milidetik) ke teks WIB, misal "18 Des 2026 06:06:30 WIB"
+def to_wib(s):
+    if not s:
+        return ""
+    for fmt in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            w = datetime.strptime(str(s), fmt).replace(tzinfo=timezone.utc).astimezone(WIB)
+            return f"{w.day} {BULAN[w.month - 1]} {w.year} {w:%H:%M:%S} WIB"
+        except ValueError:
+            continue
+    return ""
+
+
+# UTC diikuti WIB dalam kurung, untuk kalimat
+def utc_wib(s):
+    w = to_wib(s)
+    return f"{s} ({w})" if w else str(s or "")
 
 
 # JSON kanonik: key diurutkan, tanpa spasi. Wajib supaya hash selalu sama untuk isi yang sama
@@ -133,6 +157,8 @@ def short(value, n=12):
 # Template HTML Jinja2
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 templates.env.filters["short"] = short
+templates.env.filters["wib"] = to_wib
+templates.env.filters["utcwib"] = utc_wib
 
 
 # Render template dengan user, pesan sukses (msg), dan pesan error (err) dari query string

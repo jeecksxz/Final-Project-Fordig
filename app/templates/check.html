@@ -4,24 +4,24 @@
   <h1>Cek segel laporan</h1>
   <p>
     Kasus <b>{{ payload.case }}</b> · laporan dibuat
-    <span class="mono">{{ payload.t }}</span>
+    <span class="mono">{{ payload.t | utcwib }}</span>
   </p>
   <table class="kv">
     <tr>
       <th>Tanda tangan server</th>
-      <td>{{ '✅ asli' if seal_ok else '❌ tidak valid / dipalsukan' }}</td>
+      <td>{{ 'Asli' if seal_ok else 'Tidak valid / dipalsukan' }}</td>
     </tr>
     <tr>
       <th>Entri chain #{{ payload.n }}</th>
       <td>
-        {{ '✅ masih sama seperti saat laporan dibuat' if entry_ok else '❌
-        berbeda atau hilang' }}
+        {{ 'Masih sama seperti saat laporan dibuat' if entry_ok else 'Berbeda
+        atau hilang' }}
       </td>
     </tr>
     <tr>
       <th>Status locker sekarang</th>
       <td>
-        {{ '✅ UTUH' if locker_status == 'OK' else '🚨 TAMPER TERDETEKSI' }}
+        {{ 'UTUH' if locker_status == 'OK' else 'TAMPER TERDETEKSI' }}
         <span class="muted"
           >(critical {{ summary.CRITICAL }}, high {{ summary.HIGH }})</span
         >

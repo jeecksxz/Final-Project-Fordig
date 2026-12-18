@@ -11,14 +11,20 @@ cd "$(dirname "$0")"
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)
 mkdir -p backups
 
+# Matikan container dulu. Kalau folder data dihapus saat container jalan,
+# container masih memegang folder lama dan tidak bisa menulis ke folder baru
+echo "[reset] matikan container"
+docker compose down
+
 if [ -d data ]; then
   echo "[reset] backup data lama ke backups/data_${STAMP}.tar.gz"
   sudo tar -czf "backups/data_${STAMP}.tar.gz" data
   sudo rm -rf data
 fi
+mkdir -p data
 
 echo "[reset] build dan nyalakan container"
-docker compose up -d --build
+docker compose up -d --build --force-recreate
 
 echo "[reset] tunggu aplikasi siap"
 sleep 5

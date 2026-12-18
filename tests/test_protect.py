@@ -116,3 +116,10 @@ def test_merkle_root(tmp_path):
     leaves2 = protect.merkle_leaves(f)
     assert protect.merkle_root(leaves2) != root
     assert [i for i in range(3) if leaves[i] != leaves2[i]] == [1]
+
+
+# Waktu dari TSA bisa memakai pecahan detik, harus tetap terbaca
+def test_parse_waktu_tsa():
+    assert protect.parse_tsa_time("Time stamp: Dec 17 23:06:30.76 2026 GMT") == "2026-12-17T23:06:30Z"
+    assert protect.parse_tsa_time("Time stamp: Dec  7 03:06:30 2026 GMT") == "2026-12-07T03:06:30Z"
+    assert protect.parse_tsa_time("tidak ada waktu") is None

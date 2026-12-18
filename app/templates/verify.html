@@ -1,81 +1,131 @@
-{# verify.html (Orang 1): Hasil verifikasi: status, temuan, bukti, hex diff, analisis tamper, tombol restore #}
-{% extends "base.html" %}
-{% block content %}
+{# verify.html (Orang 1): Hasil verifikasi: status, temuan, bukti, hex diff,
+analisis tamper, tombol restore #} {% extends "base.html" %} {% block content %}
 <h1>Verifikasi integritas</h1>
 <div class="status {{ 'ok' if res.status == 'OK' else 'bad' }}">
-  {{ '✅ UTUH' if res.status == 'OK' else '🚨 TAMPER TERDETEKSI' }}
-  <small>dicek {{ res.time_utc }} · {{ res.evidence_count }} file · {{ res.chain.count }} entri chain · {{ res.audit.count }} entri audit</small>
+  {{ 'UTUH' if res.status == 'OK' else 'TAMPER TERDETEKSI' }}
+  <small
+    >dicek {{ res.time_utc | utcwib }} · {{ res.evidence_count }} file · {{
+    res.chain.count }} entri chain · {{ res.audit.count }} entri audit</small
+  >
 </div>
 <p>
-  {% for s, n in res.summary.items() %}<span class="tag sev-{{ s }}">{{ s }}: {{ n }}</span>{% endfor %}
-  {% if res.chain.first_break %} · Chain putus pertama di <b>baris {{ res.chain.first_break.line }}</b> (seq {{ res.chain.first_break.seq }}){% endif %}
+  {% for s, n in res.summary.items() %}<span class="tag sev-{{ s }}"
+    >{{ s }}: {{ n }}</span
+  >{% endfor %} {% if res.chain.first_break %} · Chain putus pertama di
+  <b>baris {{ res.chain.first_break.line }}</b> (seq {{
+  res.chain.first_break.seq }}){% endif %}
 </p>
 
 <div class="actions">
-  <a class="btn" href="/verify">🔁 Cek ulang</a>
+  <a class="btn" href="/verify">Cek ulang</a>
   <a class="btn" href="/chain">Lihat chain explorer</a>
   {% if user.role in ['admin', 'reviewer'] %}
-  <form method="post" action="/anchor" class="inline"><button>⏱ Anchor head ke TSA (RFC 3161)</button></form>
+  <form method="post" action="/anchor" class="inline">
+    <button>Anchor head ke TSA (RFC 3161)</button>
+  </form>
   {% endif %}
 </div>
 
 {% for f in res.findings %}
 <div class="finding sev-{{ f.severity }}">
-  <div class="fhead"><span class="tag sev-{{ f.severity }}">{{ f.severity }}</span> <b>{{ f.message }}</b>
-    <span class="muted">· {{ f.target }}</span></div>
+  <div class="fhead">
+    <span class="tag sev-{{ f.severity }}">{{ f.severity }}</span>
+    <b>{{ f.message }}</b> <span class="muted">· {{ f.target }}</span>
+  </div>
   {% if f.proof %}
-  <details open><summary>Bukti</summary>
+  <details open>
+    <summary>Bukti</summary>
     <table class="kv">
-    {% for k, v in f.proof.items() if k not in ['hex_diff', 'merkle'] %}
-      <tr><th>{{ k }}</th><td class="mono break">{{ v }}</td></tr>
-    {% endfor %}
+      {% for k, v in f.proof.items() if k not in ['hex_diff', 'merkle'] %}
+      <tr>
+        <th>{{ k }}</th>
+        <td class="mono break">{{ v }}</td>
+      </tr>
+      {% endfor %}
     </table>
     {% if f.proof.merkle %}
-    <p><b>Merkle tree:</b> blok berubah {{ f.proof.merkle.chunk_berubah }} dari {{ f.proof.merkle.total_chunks_awal }} blok ·
-       rentang byte {{ f.proof.merkle.rentang_byte | join(', ') }}</p>
-    {% endif %}
-    {% if f.proof.hex_diff %}
-    <p><b>Hex diff vs replika sealed</b> (ukuran asli {{ f.proof.hex_diff.ukuran_asli }} B, sekarang {{ f.proof.hex_diff.ukuran_sekarang }} B)</p>
+    <p>
+      <b>Merkle tree:</b> blok berubah {{ f.proof.merkle.chunk_berubah }} dari
+      {{ f.proof.merkle.total_chunks_awal }} blok · rentang byte {{
+      f.proof.merkle.rentang_byte | join(', ') }}
+    </p>
+    {% endif %} {% if f.proof.hex_diff %}
+    <p>
+      <b>Hex diff vs replika sealed</b> (ukuran asli {{
+      f.proof.hex_diff.ukuran_asli }} B, sekarang {{
+      f.proof.hex_diff.ukuran_sekarang }} B)
+    </p>
     <table class="diff">
-      <tr><th>Offset</th><th>Byte asli</th><th>Byte sekarang</th></tr>
+      <tr>
+        <th>Offset</th>
+        <th>Byte asli</th>
+        <th>Byte sekarang</th>
+      </tr>
       {% for d in f.proof.hex_diff.perbedaan %}
-      <tr><td class="mono">{{ d.offset_hex }} ({{ d.offset }})</td><td class="mono ok-text">{{ d.asli }}</td><td class="mono bad-text">{{ d.sekarang }}</td></tr>
+      <tr>
+        <td class="mono">{{ d.offset_hex }} ({{ d.offset }})</td>
+        <td class="mono ok-text">{{ d.asli }}</td>
+        <td class="mono bad-text">{{ d.sekarang }}</td>
+      </tr>
       {% endfor %}
     </table>
     {% endif %}
   </details>
-  {% endif %}
-  {% if f.analysis %}
-  <details open><summary>Analisis tamper: kapan dan siapa</summary>
+  {% endif %} {% if f.analysis %}
+  <details open>
+    <summary>Analisis tamper: kapan dan siapa</summary>
     <table class="kv">
-    {% for k, v in f.analysis.items() %}
-      <tr><th>{{ k }}</th><td class="small-text">
-        {% if v is iterable and v is not string and v is not mapping %}
-          {% for x in v %}<div class="mono">{{ x }}</div>{% else %}-{% endfor %}
-        {% else %}{{ v }}{% endif %}
-      </td></tr>
-    {% endfor %}
+      {% for k, v in f.analysis.items() %}
+      <tr>
+        <th>{{ k }}</th>
+        <td class="small-text">
+          {% if v is iterable and v is not string and v is not mapping %} {% for
+          x in v %}
+          <div class="mono">{{ x }}</div>
+          {% else %}-{% endfor %} {% else %}{{ v }}{% if v is string and v | wib
+          %} <span class="muted">({{ v | wib }})</span>{% endif %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
     </table>
   </details>
-  {% endif %}
-  {% if f.restorable and user.role == 'admin' %}
+  {% endif %} {% if f.restorable and user.role == 'admin' %}
   <form method="post" action="/evidence/{{ f.sha }}/restore" class="inline">
-    <button class="small">♻ Pulihkan dari replika (versi tamper dikarantina)</button>
+    <button class="small">
+      Pulihkan dari replika (versi tamper dikarantina)
+    </button>
   </form>
   {% endif %}
 </div>
 {% else %}
-<p>Semua file cocok dengan SHA-256 saat intake, hash chain dan audit log utuh, tanda tangan setiap pelaku valid,
-dan head cocok dengan tanda tangan server.</p>
+<p>
+  Semua file cocok dengan SHA-256 saat intake, hash chain dan audit log utuh,
+  tanda tangan setiap pelaku valid, dan head cocok dengan tanda tangan server.
+</p>
 {% endfor %}
 
 <h2>Anchor RFC 3161</h2>
 <table>
-  <tr><th>Seq</th><th>Hash di-anchor</th><th>Waktu TSA</th><th>Oleh</th></tr>
+  <tr>
+    <th>Seq</th>
+    <th>Hash di-anchor</th>
+    <th>Waktu TSA (UTC / WIB)</th>
+    <th>Oleh</th>
+  </tr>
   {% for a in anchors %}
-  <tr><td>{{ a.seq }}</td><td class="mono">{{ a.entry_hash | short(24) }}</td><td class="mono">{{ a.tsa_time_utc }}</td><td>{{ a.by }}</td></tr>
+  <tr>
+    <td>{{ a.seq }}</td>
+    <td class="mono">{{ a.entry_hash | short(24) }}</td>
+    <td>
+      <span class="mono">{{ a.tsa_time_utc }}</span>
+      <div class="tiny muted">{{ a.tsa_time_utc | wib }}</div>
+    </td>
+    <td>{{ a.by }}</td>
+  </tr>
   {% else %}
-  <tr><td colspan="4" class="muted">Belum ada anchor.</td></tr>
+  <tr>
+    <td colspan="4" class="muted">Belum ada anchor.</td>
+  </tr>
   {% endfor %}
 </table>
 {% endblock %}

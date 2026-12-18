@@ -22,10 +22,11 @@ res.audit.status)] %}
     <div class="bseq">#{{ r.obj.seq }} · {{ r.obj.action }}</div>
     <div>{{ r.obj.actor }}</div>
     <div class="mono tiny">{{ r.obj.time_utc }}</div>
+    <div class="tiny">{{ r.obj.time_utc | wib }}</div>
     <div class="mono tiny">prev {{ r.obj.prev_hash | short(10) }}</div>
     <div class="mono tiny">hash {{ r.obj.entry_hash | short(10) }}</div>
     {% if r.obj.sig %}
-    <div class="tiny">✍ ditandatangani</div>
+    <div class="tiny">ditandatangani</div>
     {% endif %} {% else %}
     <div class="bseq">baris {{ r.line }}</div>
     <div class="tiny">JSON rusak</div>
