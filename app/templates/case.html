@@ -1,13 +1,22 @@
+
 {# case.html (Orang 2): Halaman kasus: bukti, permintaan download, form intake/transfer/review, timeline custody #}
 {% extends "base.html" %}
 {% block content %}
 <h1>{{ case.case_id }} · {{ case.title }}</h1>
 <p class="muted">{{ case.description }}</p>
-<p>Dibuka <span class="mono">{{ case.opened_utc }}</span> oleh <b>{{ case.opened_by }}</b> · Custodian saat ini: <b>{{ case.custodian }}</b></p>
+<p>Dibuka <span class="mono">{{ case.opened_utc | utcwib }}</span> oleh <b>{{ case.opened_by }}</b> · Custodian saat ini: <b>{{ case.custodian }}</b></p>
 
-<form method="post" action="/cases/{{ case.case_id }}/report" class="inline">
-  <button>📄 Buat laporan PDF bertanda tangan</button>
-</form>
+<div class="actions">
+  {% if case.last_review %}
+  <form method="post" action="/cases/{{ case.case_id }}/report" class="inline">
+    <button>Buat laporan PDF</button>
+  </form>
+  <span class="muted">Direview {{ case.last_review.actor }} pada {{ case.last_review.time_utc | wib }}</span>
+  {% else %}
+  <button disabled>Buat laporan PDF</button>
+  <span class="muted">Laporan bisa dibuat setelah reviewer menulis catatan review (setelah bukti terakhir masuk)</span>
+  {% endif %}
+</div>
 
 <h2>Barang bukti</h2>
 <table>
@@ -89,12 +98,12 @@
   {% endif %}
 </div>
 
-<h2>Timeline custody (UTC)</h2>
+<h2>Timeline custody (UTC / WIB)</h2>
 <table>
-  <tr><th>Seq</th><th>Waktu UTC</th><th>Aksi</th><th>Pelaku</th><th>Detail</th><th>Entry hash</th></tr>
+  <tr><th>Seq</th><th>Waktu UTC / WIB</th><th>Aksi</th><th>Pelaku</th><th>Detail</th><th>Entry hash</th></tr>
   {% for e in case.custody %}
   <tr>
-    <td>{{ e.seq }}</td><td class="mono">{{ e.time_utc }}</td><td>{{ e.action }}</td>
+    <td>{{ e.seq }}</td><td><span class="mono">{{ e.time_utc }}</span><div class="tiny muted">{{ e.time_utc | wib }}</div></td><td>{{ e.action }}</td>
     <td>{{ e.actor }} <span class="muted">({{ e.role }})</span></td>
     <td class="small-text">{% if e.file_sha256 %}<span class="mono">{{ e.file_sha256 | short(12) }}</span> {% endif %}{{ e.details.title or e.details.original_name or e.details.reason or e.details.note or '' }}{% if e.details.to %} → {{ e.details.to }}{% endif %}</td>
     <td class="mono">{{ e.entry_hash | short(16) }}</td>

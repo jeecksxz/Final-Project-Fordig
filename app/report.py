@@ -1,3 +1,4 @@
+
 # ======================================================================
 # MODUL 5 - REPORT (Orang 5)
 # Membuat laporan PDF kasus beserta tanda tangan Ed25519 dan bundle zip.
@@ -15,7 +16,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from . import collect, detect, extract, protect, seal
-from .core import P, read_jsonl, sha256_bytes, short, utc_now
+from .core import P, read_jsonl, sha256_bytes, short, to_wib, utc_now, utc_wib
 
 router = APIRouter()
 
@@ -48,6 +49,11 @@ def _table(rows, widths, header=True):
     return t
 
 
+# Sel waktu: UTC di atas, WIB di bawahnya
+def _t(s):
+    return Paragraph(f"{s or '-'}<br/><font color='#666666'>{to_wib(s)}</font>", SMALL)
+
+
 # Baris header tabel
 def _hdr(*cols):
     return [Paragraph(f"<b>{c}</b>", ParagraphStyle("th", parent=SMALL, textColor=colors.white)) for c in cols]
@@ -74,11 +80,19 @@ def _detail_text(e):
     return json.dumps(d, ensure_ascii=False)[:120]
 
 
+# Laporan hanya boleh dibuat kalau kasus sudah direview sesudah bukti terakhir masuk
+class ReportNotReady(Exception):
+    pass
+
+
 # Susun isi PDF: info kasus, segel QR, hasil verifikasi, daftar bukti, timeline UTC, audit, anchor
 def build_pdf(case_id, user, paths=P):
     case = collect.get_case(case_id, paths)
     if not case:
         raise ValueError("kasus tidak ditemukan")
+    review = case.get("last_review")
+    if not review:
+        raise ReportNotReady("Laporan butuh catatan review sesudah bukti terakhir masuk")
     res = detect.verify(paths)
     payload, seal_sig, url = seal.make_seal(case_id, paths)
     shas = {ev["sha256"] for ev in case["evidence_list"]}
@@ -93,22 +107,24 @@ def build_pdf(case_id, user, paths=P):
     s = []
 
     s.append(Paragraph(f"Laporan Kasus {case_id}", H1))
-    s.append(_p(f"Dibuat {payload['t']} oleh {user['username']} ({user['role']}). Semua waktu dalam UTC.", SMALL))
+    s.append(_p(f"Direview oleh {review['actor']} pada {utc_wib(review['time_utc'])}", BODY))
+    s.append(_p(f"Catatan review: {review.get('details', {}).get('note', '-')}", SMALL))
+    s.append(_p(f"Dibuat {utc_wib(payload['t'])} oleh {user['username']} ({user['role']}). Waktu ditulis dalam UTC, dengan WIB (UTC+7) sebagai keterangan.", SMALL))
     s.append(Spacer(1, 6))
 
     status_color = "#1e8449" if res["status"] == "OK" else "#b00020"
     info = [[_p("Judul"), _p(case["title"])], [_p("Deskripsi"), _p(case["description"])],
-            [_p("Dibuka"), _p(f"{case['opened_utc']} oleh {case['opened_by']}")],
+            [_p("Dibuka"), _p(f"{utc_wib(case['opened_utc'])} oleh {case['opened_by']}")],
             [_p("Custodian saat ini"), _p(case["custodian"])],
             [_p("Jumlah bukti"), _p(len(case["evidence_list"]))],
             [_p("Status integritas"), Paragraph(f"<font color='{status_color}'><b>{res['status']}</b></font> "
                                                f"(critical {res['summary']['CRITICAL']}, high {res['summary']['HIGH']}, "
                                                f"warning {res['summary']['WARNING']})", BODY)]]
     seal_box = [[_p("Segel laporan", H2)],
-            [_p(f"Panjang chain: {payload['n']}", SMALL)],
-            [_p("Head hash:", SMALL)], [_p(payload["h"], MONO)],
-            [_p("Tanda tangan server (Ed25519):", SMALL)], [_p(seal_sig, MONO)],
-            [_p("Pindai QR untuk mengecek segel dan kondisi chain saat ini.", SMALL)]]
+                [_p(f"Panjang chain: {payload['n']}", SMALL)],
+                [_p("Head hash:", SMALL)], [_p(payload["h"], MONO)],
+                [_p("Tanda tangan server (Ed25519):", SMALL)], [_p(seal_sig, MONO)],
+                [_p("Pindai QR untuk mengecek segel dan kondisi chain saat ini.", SMALL)]]
     left = _table(info, [32 * mm, W - 32 * mm - 80 * mm], header=False)
     right = Table([[Table(seal_box, colWidths=[44 * mm]), seal.qr_drawing(url)]], colWidths=[44 * mm, 36 * mm])
     right.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -140,19 +156,19 @@ def build_pdf(case_id, user, paths=P):
                      _p("; ".join(ev.get("warnings") or []) or "-", SMALL)])
     s.append(_table(rows, [30 * mm, 62 * mm, 22 * mm, 16 * mm, W - 130 * mm]))
 
-    s.append(Paragraph("3. Timeline custody (UTC)", H2))
-    rows = [_hdr("Waktu UTC", "Seq", "Aksi", "Pelaku", "Detail", "Entry hash")]
+    s.append(Paragraph("3. Timeline custody (UTC / WIB)", H2))
+    rows = [_hdr("Waktu UTC / WIB", "Seq", "Aksi", "Pelaku", "Detail", "Entry hash")]
     for e in case["custody"]:
-        rows.append([_p(e["time_utc"], SMALL), _p(e["seq"], SMALL), _p(e["action"], SMALL),
+        rows.append([_t(e["time_utc"]), _p(e["seq"], SMALL), _p(e["action"], SMALL),
                      _p(f"{e['actor']} ({e['role']})", SMALL), _p(_detail_text(e), SMALL),
                      _p(short(e["entry_hash"], 16), MONO)])
     s.append(_table(rows, [36 * mm, 10 * mm, 26 * mm, 28 * mm, W - 130 * mm, 30 * mm]))
 
-    s.append(Paragraph("4. Audit akses bukti (UTC)", H2))
+    s.append(Paragraph("4. Audit akses bukti (UTC / WIB)", H2))
     if audit:
-        rows = [_hdr("Waktu UTC", "Pelaku", "Aksi", "Target", "IP")]
+        rows = [_hdr("Waktu UTC / WIB", "Pelaku", "Aksi", "Target", "IP")]
         for a in audit[-60:]:
-            rows.append([_p(a["time_utc"], SMALL), _p(a.get("actor"), SMALL), _p(a.get("action"), SMALL),
+            rows.append([_t(a["time_utc"]), _p(a.get("actor"), SMALL), _p(a.get("action"), SMALL),
                          _p(short(a.get("target"), 20), MONO), _p(a.get("ip"), SMALL)])
         s.append(_table(rows, [36 * mm, 28 * mm, 30 * mm, W - 124 * mm, 30 * mm]))
     else:
@@ -161,9 +177,9 @@ def build_pdf(case_id, user, paths=P):
     s.append(Paragraph("5. Anchor timestamp eksternal (RFC 3161)", H2))
     anchors = protect.list_anchors(paths)
     if anchors:
-        rows = [_hdr("Seq", "Hash yang di-anchor", "Waktu TSA", "TSA")]
+        rows = [_hdr("Seq", "Hash yang di-anchor", "Waktu TSA (UTC / WIB)", "TSA")]
         for a in anchors:
-            rows.append([_p(a["seq"], SMALL), _p(a["entry_hash"], MONO), _p(a.get("tsa_time_utc"), SMALL),
+            rows.append([_p(a["seq"], SMALL), _p(a["entry_hash"], MONO), _t(a.get("tsa_time_utc")),
                          _p(a.get("tsa"), SMALL)])
         s.append(_table(rows, [12 * mm, 80 * mm, 35 * mm, W - 127 * mm]))
     else:
@@ -217,11 +233,13 @@ def generate_bundle(case_id, user, paths=P):
 
 # ---------- route ----------
 
-# Tombol buat laporan di halaman kasus
+# Tombol buat laporan di halaman kasus, aktif setelah ada catatan review
 @router.post("/cases/{case_id}/report")
 def report_route(request: Request, case_id: str, user=Depends(extract.current_user)):
     try:
         name, data = generate_bundle(case_id, user)
+    except ReportNotReady as e:
+        return RedirectResponse(f"/cases/{case_id}?err={e}", status_code=303)
     except ValueError:
         raise HTTPException(status_code=404)
     except protect.ChainError as e:

@@ -1,14 +1,15 @@
+
 {# dashboard.html (Orang 2): Daftar kasus dan form buka kasus #}
 {% extends "base.html" %}
 {% block content %}
 <h1>Daftar kasus</h1>
 <table>
-  <tr><th>Case ID</th><th>Judul</th><th>Custodian</th><th>Bukti</th><th>Dibuka (UTC)</th><th>Aktivitas terakhir (UTC)</th></tr>
+  <tr><th>Case ID</th><th>Judul</th><th>Custodian</th><th>Bukti</th><th>Dibuka (UTC / WIB)</th><th>Aktivitas terakhir (UTC / WIB)</th></tr>
   {% for c in cases %}
   <tr>
     <td><a href="/cases/{{ c.case_id }}">{{ c.case_id }}</a></td>
     <td>{{ c.title }}</td><td>{{ c.custodian }}</td><td>{{ c.evidence }}</td>
-    <td class="mono">{{ c.opened_utc }}</td><td class="mono">{{ c.last_utc }}</td>
+    <td><span class="mono">{{ c.opened_utc }}</span><div class="tiny muted">{{ c.opened_utc | wib }}</div></td><td><span class="mono">{{ c.last_utc }}</span><div class="tiny muted">{{ c.last_utc | wib }}</div></td>
   </tr>
   {% else %}
   <tr><td colspan="6" class="muted">Belum ada kasus.</td></tr>
