@@ -1,0 +1,53 @@
+{# base.html (Orang 4): Kerangka semua halaman: navigasi, pesan, dan polling notifikasi tamper tiap 3 detik #}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Evidence Locker{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user %}
+<nav>
+  <a class="brand" href="/">🔒 Evidence Locker</a>
+  <a href="/">Kasus</a>
+  <a href="/chain">Chain Explorer</a>
+  <a href="/verify">Verifikasi</a>
+  {% if user.role == 'admin' %}<a href="/users">User</a>{% endif %}
+  <span class="spacer"></span>
+  <span class="who">{{ user.username }} · {{ user.role }}</span>
+  <a href="/logout">Keluar</a>
+</nav>
+{% endif %}
+<main>
+  {% if msg %}<div class="flash ok">{{ msg }}</div>{% endif %}
+  {% if err %}<div class="flash bad">{{ err }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<div id="toasts"></div>
+{% if user %}
+<script>
+let lastAlert = Number(sessionStorage.getItem("lastAlert") || 0);
+async function pollAlerts() {
+  try {
+    const r = await fetch("/api/alerts?after=" + lastAlert);
+    if (!r.ok) return;
+    for (const a of await r.json()) {
+      lastAlert = Math.max(lastAlert, a.id);
+      try { sessionStorage.setItem("lastAlert", lastAlert); } catch (e) {}
+      const t = document.createElement("div");
+      t.className = "toast";
+      t.innerHTML = "<b>⚠ " + a.time_utc + "</b><br>" + a.message.replace(/</g, "&lt;") +
+                    "<br><a href='/verify'>Buka hasil verifikasi →</a>";
+      t.onclick = () => t.remove();
+      document.getElementById("toasts").appendChild(t);
+    }
+  } catch (e) {}
+}
+setInterval(pollAlerts, 3000);
+pollAlerts();
+</script>
+{% endif %}
+</body>
+</html>
