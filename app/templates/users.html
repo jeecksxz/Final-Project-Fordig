@@ -1,0 +1,20 @@
+{# users.html (Orang 4): Kelola user dan keypair (admin) #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Manajemen user</h1>
+<table>
+  <tr><th>Username</th><th>Role</th><th>Public key Ed25519</th><th>Dibuat (UTC)</th></tr>
+  {% for u in users %}
+  <tr><td>{{ u.username }}</td><td>{{ u.role }}</td><td class="mono">{{ u.pubkey | short(24) }}</td><td class="mono">{{ u.created_utc }}</td></tr>
+  {% endfor %}
+</table>
+<div class="card narrow">
+  <h2>Tambah user</h2>
+  <form method="post" action="/users">
+    <label>Username <input name="username" required></label>
+    <label>Password <input name="password" type="password" minlength="6" required></label>
+    <label>Role <select name="role">{% for r in roles %}<option>{{ r }}</option>{% endfor %}</select></label>
+    <button>Buat user dan keypair</button>
+  </form>
+</div>
+{% endblock %}

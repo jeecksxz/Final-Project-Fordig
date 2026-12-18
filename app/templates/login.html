@@ -1,0 +1,13 @@
+{# login.html (Orang 4): Halaman login #}
+{% extends "base.html" %}
+{% block content %}
+<div class="card narrow">
+  <h1>🔒 Evidence Locker</h1>
+  <p class="muted">Penyimpanan barang bukti dengan hash chain, tanda tangan Ed25519, dan deteksi tamper.</p>
+  <form method="post" action="/login">
+    <label>Username <input name="username" required autofocus></label>
+    <label>Password <input name="password" type="password" required></label>
+    <button>Masuk</button>
+  </form>
+</div>
+{% endblock %}
